@@ -2,13 +2,13 @@ package com.server;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 public class ClientHandler extends Thread {
 
@@ -39,14 +39,14 @@ public class ClientHandler extends Thread {
 
             String pulita = richiesta.trim();
             if (pulita.isEmpty()) {
-                out.println("ERR SYNTAX");
+                out.println("400 Bad Request");
                 out.println();
                 return;
             }
 
             String[] parti = pulita.split("\\s+");
             if (!"LEGGI".equals(parti[0])) {
-                out.println("ERR UNKNOWNCMD");
+                out.println("501 Not Implemented");
                 out.println();
                 return;
             }
@@ -57,7 +57,7 @@ public class ClientHandler extends Thread {
                     && !parti[1].contains("/")
                     && !parti[1].contains("\\");
             if (!nomeAmmesso) {
-                out.println("ERR SYNTAX");
+                out.println("400 Bad Request");
                 out.println();
                 return;
             }
@@ -74,30 +74,25 @@ public class ClientHandler extends Thread {
                 }
             }
             if (file == null) {
-                out.println("ERR NOTFOUND");
+                out.println("404 Not Found");
                 out.println();
                 return;
             }
 
-            boolean statoInviato = false;
-            try (BufferedReader lettore = new BufferedReader(
-                    new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
-                out.println("OK FILE");
-                out.println("Content-Type: " + tipoMime);
-                out.println();
-                statoInviato = true;
+            try {
+                byte[] dati = Files.readAllBytes(file.toPath());
+                String contenuto = new String(dati, StandardCharsets.UTF_8);
 
-                String riga;
-                while ((riga = lettore.readLine()) != null) {
-                    out.println(riga);
-                }
+                out.println("200 OK");
+                out.println("Content-Type: " + tipoMime);
+                out.println("Content-Length: " + dati.length);
+                out.println();
+                out.print(contenuto);
+                out.flush();
+
             } catch (IOException e) {
-                if (!statoInviato) {
-                    out.println("ERR READ");
-                    out.println();
-                } else {
-                    System.err.println("Errore di lettura: " + e.getMessage());
-                }
+                out.println("500 Internal Server Error");
+                out.println();
             }
         } catch (IOException e) {
             e.printStackTrace();
